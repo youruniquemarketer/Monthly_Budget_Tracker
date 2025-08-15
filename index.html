@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Monthly Budget — Blinkit + Swiggy/Zomato</title>
+<meta name="theme-color" content="#111111" />
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --text: #111113;
+    --muted: #666871;
+    --border: #e8e8ec;
+    --accent: #111113;
+    --blinkit: #ffd400;
+    --food: #ff6a00;
+    --good: #e6f7ec;
+    --warn: #fff6e6;
+    --danger: #ffe9e9;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 18px 0 10px; }
+  .grid { display: grid; gap: 12px; }
+  @media (min-width: 720px) {
+    .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .muted { color: var(--muted); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .value { font-size: 22px; font-weight: 700; }
+  .kpi.good { background: var(--good); border-color: #c9ecd3; }
+  .kpi.warn { background: var(--warn); border-color: #f5e1b8; }
+  .kpi.danger { background: var(--danger); border-color: #f1c4c4; }
+  .pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; background:#f2f2f4; border-radius:999px; padding:4px 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--border); }
+  thead th { background: #fbfbfd; font-size: 12px; color: var(--muted); border-top: 0; }
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center;
+    padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: #fff; font-weight: 600; cursor: pointer;
+  }
+  .btn.primary { background: #111; color: #fff; border-color: #111; }
+  .btn.warn { background: #fff5f5; color: #a60000; border-color: #ffd6d6; }
+  .btn.yellow { background: var(--blinkit); border-color: #e0c100; }
+  .btn.orange { background: var(--food); color:#fff; border-color: #ff6a00; }
+  input, select {
+    width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: #fff; font: inherit;
+  }
+  .progress { height: 8px; width: 100%; background: #eee; border-radius: 999px; overflow: hidden; }
+  .progress > i { display:block; height: 8px; background: #111; }
+  .small { font-size: 12px; }
+  .split { display:flex; align-items:center; gap:8px; flex-wrap: wrap; }
+  .brand-blinkit { border-color: #ffe36c; }
+  .brand-food { border-color: #ffc199; }
+  .footer { text-align:center; font-size:12px; color: var(--muted); padding: 18px 0; }
+  .sticky-header {
+    position: sticky; top: 0; z-index: 10; background: var(--bg); padding-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="sticky-header">
+      <h1>Monthly Budget — Blinkit + Swiggy/Zomato</h1>
+      <div class="row small">
+        <div class="split">
+          <span class="pill">👤 Adarsh</span>
+          <span class="pill">👤 Ayushi</span>
+        </div>
+        <div class="split">
+          <label class="pill">📅 Month
+            <select id="monthSelect" style="margin-left:8px"></select>
+          </label>
+          <button id="addToHome" class="btn">➕ Add to Home Screen</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid cols-4">
+      <div class="card kpi">
+        <div class="label">Total Income</div>
+        <div id="kpiIncome" class="value">₹90,000</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Fixed Expenses</div>
+        <div id="kpiFixed" class="value">—</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Variable Spent (Blinkit + Food)</div>
+        <div id="kpiVar" class="value">—</div>
+      </div>
+      <div class="card kpi good" id="remainCard">
+        <div class="label">Remaining Income</div>
+        <div id="kpiRemain" class="value">—</div>
+      </div>
+    </div>
+
+    <h2>Fixed Expenses (Monthly)</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Category</th><th>Budget</th></tr></thead>
+        <tbody id="fixedTable"></tbody>
+        <tfoot><tr><th>Total</th><th id="fixedTotal">—</th></tr></tfoot>
+      </table>
+    </div>
+
+    <h2>Blinkit — Variable Expenses</h2>
+    <div class="grid cols-3" id="blinkitGrid"></div>
+
+    <h2>Swiggy/Zomato</h2>
+    <div class="grid cols-3" id="foodGrid"></div>
+
+    <h2>Recent Entries</h2>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Person</th><th>Group</th><th>Category</th><th>Note</th><th style="text-align:right">Amount</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="entryTable"></tbody>
+      </table>
+    </div>
+
+    <div class="row" style="gap:8px; flex-wrap: wrap; margin-top:10px;">
+      <button id="exportBtn" class="btn">📤 Export JSON</button>
+      <label class="btn">
+        📥 Import JSON
+        <input id="importInput" type="file" accept="application/json" style="display:none" />
+      </label>
+      <button id="resetBtn" class="btn warn">♻ Reset THIS Month</button>
+    </div>
+
+    <div class="footer">Tip: Export & share JSON to sync across devices. Data is stored on your device and includes all past months.</div>
+  </div>
+
+<script>
+// =================== CONFIG ===================
+const INR = new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', maximumFractionDigits:0 });
+const INCOME = 90000;
+
+const FIXED = [
+  { name: "Rent", amount: 25500 },
+  { name: "Gas", amount: 400 },
+  { name: "Maid", amount: 3500 },
+  { name: "Raashan", amount: 3500 },
+  { name: "Electricity", amount: 2000 },
+  { name: "Wi-Fi", amount: 600 },
+];
+
+const BLINKIT = [
+  { name: "Protein", budget: 4500 },
+  { name: "Vegetables & Fruits", budget: 6000 },
+  { name: "Milk", budget: 300 },
+  { name: "Curd", budget: 300 },
+  { name: "Miscellaneous", budget: 4700 },
+  { name: "Eggs", budget: 2000 },
+  { name: "Paneer", budget: 2700 },
+  { name: "Coke", budget: 400 },
+];
+
+const FOOD = [{ name: "Swiggy/Zomato", budget: 3000 }];
+
+// =================== STORAGE ===================
+// Persist all-month history so past data never disappears.
+const STORE_KEY = 'bt-entries-v1';   // stores: { entries: [...] }
+const MONTH = new Date().toISOString().slice(0,7); // YYYY-MM
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return { entries: [] };
+    const obj = JSON.parse(raw);
+    if (!obj.entries) return { entries: [] };
+    return obj;
+  } catch(e) {
+    return { entries: [] };
+  }
+}
+function saveStore(store) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(store));
+}
+
+// =================== STATE ===================
+let store = loadStore();
+let currentMonth = MONTH;
+
+// Build month list from entries + current
+function monthSet() {
+  const set = new Set(store.entries.map(e => e.month));
+  set.add(MONTH);
+  return Array.from(set).sort(); // oldest -> newest
+}
+
+// =================== HELPERS ===================
+const sum = arr => arr.reduce((a,b)=>a+b,0);
+function currency(n){ return INR.format(Math.round(n || 0)); }
+function fmtDate(iso){ const d=new Date(iso); return d.toLocaleString(); }
+
+function ensureId(){ return crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random()); }
+
+// =================== RENDER ===================
+const fixedTable = document.getElementById('fixedTable');
+const fixedTotal = document.getElementById('fixedTotal');
+const blinkitGrid = document.getElementById('blinkitGrid');
+const foodGrid = document.getElementById('foodGrid');
+const entryTable = document.getElementById('entryTable');
+const monthSelect = document.getElementById('monthSelect');
+
+function renderMonthPicker(){
+  const months = monthSet();
+  monthSelect.innerHTML = months.map(m => `<option ${m===currentMonth?'selected':''}>${m}</option>`).join('');
+  monthSelect.onchange = () => { currentMonth = monthSelect.value; renderAll(); };
+}
+
+function renderFixed(){
+  fixedTable.innerHTML = '';
+  FIXED.forEach(f => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${f.name}</td><td>${currency(f.amount)}</td>`;
+    fixedTable.appendChild(tr);
+  });
+  const total = sum(FIXED.map(f=>f.amount));
+  fixedTotal.textContent = currency(total);
+  document.getElementById('kpiFixed').textContent = currency(total);
+}
+
+function categoryTotals(groupName, categories){
+  const spentByCat = Object.fromEntries(categories.map(c => [c.name, 0]));
+  const perPerson = Object.fromEntries(categories.map(c => [c.name, { Adarsh:0, Ayushi:0 }]));
+  const monthEntries = store.entries.filter(e => e.month === currentMonth && e.group === groupName);
+  monthEntries.forEach(e => {
+    spentByCat[e.category] = (spentByCat[e.category]||0) + e.amount;
+    if (e.who === 'Adarsh' || e.who === 'Ayushi') perPerson[e.category][e.who]+= e.amount;
+  });
+  return { spentByCat, perPerson, totalSpent: sum(Object.values(spentByCat)) };
+}
+
+function addEntry({group, category, amount, who, note}){
+  const entry = {
+    id: ensureId(),
+    date: new Date().toISOString(),
+    month: currentMonth,
+    group, category,
+    amount: Math.round(Number(amount||0)),
+    who: who || '',
+    note: note || ''
+  };
+  store.entries.unshift(entry);
+  saveStore(store);
+  renderAll();
+}
+
+function deleteEntry(id){
+  store.entries = store.entries.filter(e => e.id !== id);
+  saveStore(store);
+  renderAll();
+}
+
+function cardHTML({brand, name, budget, spent, per, remaining, onClickId}){
+  const ratio = Math.min(1, (spent||0) / (budget||1));
+  return `
+    <div class="card ${brand==='blinkit'?'brand-blinkit':'brand-food'}">
+      <div class="row"><strong>${name}</strong><span class="muted small">Monthly</span></div>
+      <div class="grid cols-3" style="gap:8px; margin-top:8px;">
+        <div class="card" style="padding:8px">
+          <div class="small muted">Budget</div><div><strong>${currency(budget)}</strong></div>
+        </div>
+        <div class="card" style="padding:8px; background:#fff9d6;">
+          <div class="small muted">Spent</div>
+          <div><strong>${currency(spent)}</strong></div>
+          <div class="small muted" style="margin-top:4px">Adarsh ${currency(per.Adarsh||0)} · Ayushi ${currency(per.Ayushi||0)}</div>
+        </div>
+        <div class="card" style="padding:8px; background:#eafaea;">
+          <div class="small muted">Remaining</div><div><strong>${currency(remaining)}</strong></div>
+        </div>
+      </div>
+      <div class="progress" style="margin-top:8px"><i style="width:${(ratio*100).toFixed(1)}%"></i></div>
+      <div class="grid cols-3" style="gap:8px; margin-top:8px;">
+        <input type="number" inputmode="numeric" placeholder="Amount" id="amt-${onClickId}" />
+        <select id="who-${onClickId}">
+          <option value="">Person</option>
+          <option>Adarsh</option>
+          <option>Ayushi</option>
+        </select>
+        <input placeholder="Note (optional)" id="note-${onClickId}" />
+      </div>
+      <div style="margin-top:8px" class="row">
+        <button class="btn ${brand==='blinkit'?'yellow':'orange'}" id="add-${onClickId}">Add Spend</button>
+      </div>
+    </div>
+  `;
+}
+
+function hookAddButton(onClickId, group, category){
+  const btn = document.getElementById('add-'+onClickId);
+  btn.onclick = () => {
+    const amt = document.getElementById('amt-'+onClickId).value;
+    const who = document.getElementById('who-'+onClickId).value;
+    const note = document.getElementById('note-'+onClickId).value;
+    const val = Math.round(Number(String(amt).replace(/[^0-9.]/g,'')));
+    if (!val) return;
+    addEntry({ group, category, amount: val, who, note });
+  };
+}
+
+function renderBlinkit(){
+  const { spentByCat, perPerson, totalSpent } = categoryTotals('Blinkit', BLINKIT);
+  blinkitGrid.innerHTML = '';
+  BLINKIT.forEach(c => {
+    const spent = spentByCat[c.name] || 0;
+    const per = perPerson[c.name] || { Adarsh:0, Ayushi:0 };
+    const remaining = Math.max(0, c.budget - spent);
+    const id = 'blinkit-' + c.name.replace(/[^a-z0-9]+/gi,'-');
+    blinkitGrid.insertAdjacentHTML('beforeend', cardHTML({brand:'blinkit', name:c.name, budget:c.budget, spent, per, remaining, onClickId:id}));
+    hookAddButton(id, 'Blinkit', c.name);
+  });
+  return totalSpent;
+}
+
+function renderFood(){
+  const { spentByCat, perPerson, totalSpent } = categoryTotals('Food', FOOD);
+  // Backward compatibility: some earlier versions may have stored group "Food Apps"
+  const compat = categoryTotals('Food Apps', FOOD);
+  const total = totalSpent + compat.totalSpent;
+  const per = {};
+  FOOD.forEach(c => {
+    per[c.name] = {
+      Adarsh: (perPerson[c.name]?.Adarsh || 0) + (compat.perPerson[c.name]?.Adarsh || 0),
+      Ayushi: (perPerson[c.name]?.Ayushi || 0) + (compat.perPerson[c.name]?.Ayushi || 0),
+    };
+  });
+
+  foodGrid.innerHTML = '';
+  FOOD.forEach(c => {
+    const spent = (spentByCat[c.name]||0) + (compat.spentByCat[c.name]||0);
+    const remaining = Math.max(0, c.budget - spent);
+    const id = 'food-' + c.name.replace(/[^a-z0-9]+/gi,'-');
+    foodGrid.insertAdjacentHTML('beforeend', cardHTML({brand:'food', name:c.name, budget:c.budget, spent, per: per[c.name] || {Adarsh:0, Ayushi:0}, remaining, onClickId:id}));
+    hookAddButton(id, 'Food', c.name);
+  });
+  return total;
+}
+
+function renderEntries(){
+  const monthEntries = store.entries.filter(e => e.month === currentMonth);
+  entryTable.innerHTML = '';
+  if (monthEntries.length === 0){
+    entryTable.innerHTML = `<tr><td colspan="7" class="muted">No spends yet. Add from the cards above.</td></tr>`;
+    return;
+  }
+  monthEntries.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${fmtDate(e.date)}</td>
+      <td>${e.who||'-'}</td>
+      <td>${e.group}</td>
+      <td>${e.category}</td>
+      <td class="muted">${e.note||''}</td>
+      <td style="text-align:right"><strong>${currency(e.amount)}</strong></td>
+      <td style="text-align:right"><button class="btn" data-del="${e.id}">Delete</button></td>
+    `;
+    entryTable.appendChild(tr);
+  });
+  entryTable.querySelectorAll('[data-del]').forEach(btn => {
+    btn.onclick = () => deleteEntry(btn.getAttribute('data-del'));
+  });
+}
+
+function renderKPIs(){
+  const fixed = sum(FIXED.map(f=>f.amount));
+  const blinkit = categoryTotals('Blinkit', BLINKIT).totalSpent;
+  const food = (categoryTotals('Food', FOOD).totalSpent) + (categoryTotals('Food Apps', FOOD).totalSpent);
+  const variable = blinkit + food;
+  const remaining = Math.max(0, INCOME - fixed - variable);
+
+  document.getElementById('kpiIncome').textContent = currency(INCOME);
+  document.getElementById('kpiVar').textContent = currency(variable);
+  document.getElementById('kpiRemain').textContent = currency(remaining);
+
+  // Color hint for remaining
+  const remainCard = document.getElementById('remainCard');
+  remainCard.classList.remove('good','warn','danger');
+  if (remaining > INCOME * 0.25) remainCard.classList.add('good');
+  else if (remaining > INCOME * 0.1) remainCard.classList.add('warn');
+  else remainCard.classList.add('danger');
+}
+
+function renderAll(){
+  renderMonthPicker();
+  renderFixed();
+  const b = renderBlinkit();
+  const f = renderFood();
+  renderEntries();
+  renderKPIs();
+}
+
+// =================== EXPORT / IMPORT / RESET ===================
+document.getElementById('exportBtn').onclick = () => {
+  const data = JSON.stringify(store, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `budget-history.json`; a.click();
+  URL.revokeObjectURL(url);
+};
+
+document.getElementById('importInput').onchange = (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      if (!obj.entries || !Array.isArray(obj.entries)) throw new Error('Invalid file');
+      store = obj;
+      saveStore(store);
+      renderAll();
+    } catch(err) {
+      alert('Import failed. Please choose a valid export JSON.');
+    }
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  if (!confirm(`Reset entries for ${currentMonth}? This will keep other months.`)) return;
+  store.entries = store.entries.filter(e => e.month !== currentMonth);
+  saveStore(store);
+  renderAll();
+};
+
+// =================== PWA-lite: Add to Home Screen hint ===================
+document.getElementById('addToHome').onclick = () => {
+  alert('On your phone, open this HTML file in Chrome/Safari → Share Menu → \"Add to Home Screen\" to install it like an app.');
+};
+
+// =================== BOOT ===================
+renderAll();
+</script>
+</body>
+</html>
